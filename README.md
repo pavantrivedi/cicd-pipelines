@@ -45,7 +45,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: pavantrivedi/cicd-pipelines/.github/workflows/docker-build-scan-push.yml@v1.0.0
+    uses: pavantrivedi/cicd-pipelines/.github/workflows/docker-build-scan-push.yml@main
     with:
       image-name: your-user/your-image   # lowercase
       context: .
