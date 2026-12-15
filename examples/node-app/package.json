@@ -1,0 +1,15 @@
+{
+  "name": "cicd-pipelines-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tiny HTTP service used to demonstrate the pipelines in this repo",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT"
+}

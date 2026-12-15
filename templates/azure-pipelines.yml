@@ -1,0 +1,48 @@
+# Reference template: the same pipeline for Azure Pipelines, pushing to Azure Container Registry.
+# Create an ACR service connection and set the variables below before using it.
+trigger:
+  branches:
+    include: [main]
+
+pr:
+  branches:
+    include: ['*']
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  acrServiceConnection: 'acr-service-connection'   # Docker Registry service connection
+  acrName: 'youracr.azurecr.io'
+  imageName: 'cicd-pipelines-demo'
+  tag: '$(Build.SourceVersion)'
+
+stages:
+  - stage: CI
+    jobs:
+      - job: build_scan_push
+        steps:
+          - task: NodeTool@0
+            inputs:
+              versionSpec: '22.x'
+
+          - script: node --test
+            workingDirectory: examples/node-app
+            displayName: Unit tests
+
+          - script: docker build -t $(acrName)/$(imageName):$(tag) examples/node-app
+            displayName: Build image
+
+          - script: |
+              curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
+              trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 $(acrName)/$(imageName):$(tag)
+            displayName: Scan image with Trivy
+
+          - task: Docker@2
+            condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+            displayName: Push to ACR
+            inputs:
+              command: push
+              containerRegistry: $(acrServiceConnection)
+              repository: $(imageName)
+              tags: $(tag)
