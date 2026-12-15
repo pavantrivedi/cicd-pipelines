@@ -1,6 +1,7 @@
 # cicd-pipelines
 
 [![ci](https://github.com/pavantrivedi/cicd-pipelines/actions/workflows/ci.yml/badge.svg)](https://github.com/pavantrivedi/cicd-pipelines/actions/workflows/ci.yml)
+![license](https://img.shields.io/badge/license-MIT-blue)
 
 One pipeline design, implemented three ways: **GitHub Actions** (reusable workflow), **Jenkins** and **Azure Pipelines**. The rule is the same in each: nothing reaches the registry unless it passes tests and a vulnerability scan.
 
@@ -44,7 +45,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: pavantrivedi/cicd-pipelines/.github/workflows/docker-build-scan-push.yml@main
+    uses: pavantrivedi/cicd-pipelines/.github/workflows/docker-build-scan-push.yml@v1.0.0
     with:
       image-name: your-user/your-image   # lowercase
       context: .
