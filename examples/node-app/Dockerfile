@@ -3,6 +3,12 @@ FROM node:22-alpine
 ENV NODE_ENV=production
 WORKDIR /app
 
+# The app has no dependencies and starts with `node`, so the package managers
+# are dead weight at runtime. Removing npm/yarn also drops the node-tar copy
+# bundled inside npm, which keeps the image free of its CVEs.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
+           /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg
+
 COPY package.json server.js ./
 
 # Run as the unprivileged user that ships with the node image.
