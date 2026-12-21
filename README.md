@@ -1,6 +1,7 @@
 <img src="docs/assets/header.svg" alt="cicd-pipelines" width="100%">
 
 [![ci](https://github.com/pavantrivedi/cicd-pipelines/actions/workflows/ci.yml/badge.svg)](https://github.com/pavantrivedi/cicd-pipelines/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/pavantrivedi/cicd-pipelines)](https://github.com/pavantrivedi/cicd-pipelines/releases)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 
 One pipeline design, implemented three ways: **GitHub Actions** (reusable workflow), **Jenkins** and **Azure Pipelines**. The rule is the same in each: nothing reaches the registry unless it passes tests and a vulnerability scan.
@@ -67,6 +68,12 @@ curl localhost:3000/healthz      # {"status":"ok"}
 - [ ] Add a deploy stage (Helm upgrade to a Kubernetes cluster) with environment approvals
 - [ ] SBOM generation and image signing with cosign
 - [ ] Dependabot for action and base-image updates
+
+## Contributing
+
+Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) lists the checks to run
+locally, [SECURITY.md](SECURITY.md) explains how to report a vulnerability privately, and
+[CHANGELOG.md](CHANGELOG.md) records what changed in each release.
 
 ## License
 
