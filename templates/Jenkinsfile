@@ -19,7 +19,7 @@ pipeline {
     stage('Test') {
       steps {
         dir('examples/node-app') {
-          sh 'docker run --rm -v "$PWD":/app -w /app node:22-alpine node --test'
+          sh 'docker run --rm -v "$PWD":/app -w /app node:26-alpine node --test'
         }
       }
     }
