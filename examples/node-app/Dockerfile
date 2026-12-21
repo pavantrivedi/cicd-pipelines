@@ -3,6 +3,10 @@ FROM node:22-alpine
 ENV NODE_ENV=production
 WORKDIR /app
 
+# Pick up Alpine security fixes released after the base image was built, so the
+# scan gate checks what we ship rather than the age of the base tag.
+RUN apk upgrade --no-cache
+
 # The app has no dependencies and starts with `node`, so the package managers
 # are dead weight at runtime. Removing npm/yarn also drops the node-tar copy
 # bundled inside npm, which keeps the image free of its CVEs.
