@@ -105,6 +105,16 @@ docker run --rm -p 3000:3000 demo
 curl localhost:3000/healthz      # {"status":"ok"}
 ```
 
+## Honest limits
+
+- Signing and SBOM attestation happen only in the GitHub Actions workflow. The Jenkins and Azure Pipelines templates build,
+  scan and push, but do not sign yet.
+- Nothing enforces the signature at deploy time. A cluster admission policy (for example Kyverno or Sigstore policy-controller)
+  that rejects unsigned images is the missing half.
+- The scan is a point in time. A CVE published after the push is only caught by the next build; there is no scheduled re-scan
+  of images already in the registry.
+- Images are built for linux/amd64 only.
+
 ## Roadmap
 
 - [ ] Add a deploy stage (Helm upgrade to a Kubernetes cluster) with environment approvals
