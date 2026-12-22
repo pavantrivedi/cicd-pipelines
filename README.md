@@ -65,7 +65,7 @@ jobs:
       packages: write   # push
       id-token: write   # keyless signing
     # Signing arrived after v1.0.0; pin a later release tag or a commit SHA in production.
-    uses: pavantrivedi/cicd-pipelines/.github/workflows/docker-build-scan-push.yml@main
+    uses: pavantrivedi/cicd-pipelines/.github/workflows/docker-build-scan-push.yml@v1.1.0
     with:
       image-name: your-user/your-image   # lowercase
       context: .
