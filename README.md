@@ -23,6 +23,18 @@ flowchart LR
     R --> G[cosign: sign the digest,<br/>attach SBOM attestation]
 ```
 
+## The gate in action
+
+<a href="https://github.com/pavantrivedi/cicd-pipelines/actions/runs/50747820001/job/156597673186">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/cicd-trivy-block-dark.png">
+  <img src="docs/assets/cicd-trivy-block-light.png" alt="CI log excerpt: Trivy reports 3 HIGH vulnerabilities in busybox in the candidate image and the step exits with code 1, so nothing is pushed." width="100%">
+</picture>
+</a>
+
+A real failure from this repository's own CI: a new Alpine base image carried a busybox CVE, Trivy failed the job, and nothing was
+pushed. The next commit applied Alpine's security updates at build time and the pipeline went green. Click the image for the full log.
+
 ## What is here
 
 | Path | Purpose |
