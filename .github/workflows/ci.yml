@@ -8,17 +8,19 @@ on:
 permissions:
   contents: read
 
+# Superseded pull request runs are cancelled; runs on main are not, so a pushed
+# image is never left unsigned by a cancellation.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
 
@@ -30,7 +32,8 @@ jobs:
     needs: test
     permissions:
       contents: read
-      packages: write
+      packages: write # push the scanned image
+      id-token: write # sign it with cosign (keyless)
     uses: ./.github/workflows/docker-build-scan-push.yml
     with:
       image-name: pavantrivedi/cicd-pipelines-demo

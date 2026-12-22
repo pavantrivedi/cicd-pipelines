@@ -1,7 +1,9 @@
 name: docker-build-scan-push
 
-# Reusable workflow: build an image, fail on HIGH/CRITICAL vulnerabilities,
-# and only then push it to GitHub Container Registry.
+# Reusable workflow: build an image once, fail on fixable HIGH/CRITICAL
+# vulnerabilities, then push that same image to GitHub Container Registry (no
+# rebuild), sign its digest with cosign (keyless) and attach an SBOM attestation.
+# Nothing is pushed or signed for pull request events.
 
 on:
   workflow_call:
@@ -16,10 +18,14 @@ on:
         type: string
         default: "."
       push:
-        description: "Push the image after a clean scan"
+        description: "Push, sign and attest the image after a clean scan (ignored for pull request events)"
         required: false
         type: boolean
         default: false
+    outputs:
+      digest:
+        description: "Digest of the pushed image (empty when nothing was pushed)"
+        value: ${{ jobs.build-scan-push.outputs.digest }}
 
 permissions:
   contents: read
@@ -29,54 +35,112 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write
+      packages: write # push to GHCR
+      id-token: write # keyless signing: GitHub OIDC token -> Sigstore certificate
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    env:
+      CANDIDATE: candidate:${{ github.sha }}
+      REPOSITORY: ghcr.io/${{ inputs.image-name }}
+      PUBLISH: ${{ inputs.push && !startsWith(github.event_name, 'pull_request') }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - name: Build candidate image (local only)
-        uses: docker/build-push-action@v7
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.REPOSITORY }}
+          tags: |
+            type=sha
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build the image once (loaded into the local daemon, not pushed)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ inputs.context }}
           load: true
           push: false
-          tags: candidate:${{ github.sha }}
+          # A plain single-platform image: what is scanned is what `docker push` uploads.
+          provenance: false
+          tags: ${{ env.CANDIDATE }}
+          labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Scan for vulnerabilities
-        uses: aquasecurity/trivy-action@v0.36.0
+      - name: Scan for vulnerabilities (fail on fixable HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: candidate:${{ github.sha }}
+          image-ref: ${{ env.CANDIDATE }}
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
 
       - name: Log in to GHCR
-        if: inputs.push
-        uses: docker/login-action@v4
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
-      - name: Image metadata
-        if: inputs.push
-        id: meta
-        uses: docker/metadata-action@v6
-        with:
-          images: ghcr.io/${{ inputs.image-name }}
-          tags: |
-            type=sha
-            type=raw,value=latest,enable={{is_default_branch}}
+      - name: Push the scanned image (tag and push, no rebuild)
+        id: push
+        if: env.PUBLISH == 'true'
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          set -euo pipefail
+          for tag in $TAGS; do
+            docker tag "$CANDIDATE" "$tag"
+            docker push "$tag"
+          done
 
-      - name: Push (reuses the cached layers from the build above)
-        if: inputs.push
-        uses: docker/build-push-action@v7
+          digest=$(docker buildx imagetools inspect "$(head -n1 <<<"$TAGS")" --format '{{json .Manifest}}' | jq -r .digest)
+          config=$(docker buildx imagetools inspect --raw "$REPOSITORY@$digest" | jq -r '.config.digest // empty')
+          scanned=$(docker image inspect --format '{{.Id}}' "$CANDIDATE")
+          # The scanned image ID is its config digest (classic image store) or its
+          # manifest digest (containerd image store); the registry must hold the same.
+          if [ "$scanned" != "$config" ] && [ "$scanned" != "$digest" ]; then
+            echo "::error::Pushed $digest (config $config) is not the scanned image $scanned"
+            exit 1
+          fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Pushed $REPOSITORY@$digest" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Generate an SBOM for the pushed digest (CycloneDX)
+        if: env.PUBLISH == 'true'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          context: ${{ inputs.context }}
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
+          image-ref: ${{ env.REPOSITORY }}@${{ steps.push.outputs.digest }}
+          format: cyclonedx
+          output: sbom.cdx.json
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: env.PUBLISH == 'true'
+
+      - name: Sign the digest and attach the SBOM as a signed attestation
+        if: env.PUBLISH == 'true'
+        env:
+          IMAGE: ${{ env.REPOSITORY }}@${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          cosign sign --yes "$IMAGE"
+          cosign attest --yes --type cyclonedx --predicate sbom.cdx.json "$IMAGE"
+
+      - name: Verify the signature and the attestation
+        if: env.PUBLISH == 'true'
+        env:
+          IMAGE: ${{ env.REPOSITORY }}@${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          identity=(
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+            --certificate-identity-regexp '^https://github\.com/[^/]+/[^/]+/\.github/workflows/docker-build-scan-push\.yml@'
+            --certificate-github-workflow-repository "$GITHUB_REPOSITORY"
+            --certificate-github-workflow-sha "$GITHUB_SHA"
+          )
+          cosign verify "${identity[@]}" "$IMAGE" > /dev/null
+          cosign verify-attestation --type cyclonedx "${identity[@]}" "$IMAGE" > /dev/null
