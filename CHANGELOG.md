@@ -9,7 +9,7 @@ All notable changes to this project are recorded here. The format follows
 - Node.js 26 everywhere: demo image, CI test job, and the Jenkins and Azure Pipelines templates.
 - README example pins the reusable workflow to `v1.0.0`.
 - The demo image applies Alpine security updates at build time; the scan gate had caught a new busybox HIGH finding.
-- Header image and project files: CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, issue and pull request templates, CODEOWNERS, Dependabot.
+- Header image, this changelog and Dependabot configuration.
 
 ## [1.0.0] - 2026-12-16
 
