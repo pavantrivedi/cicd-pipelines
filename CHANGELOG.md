@@ -6,6 +6,7 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+- The Azure Pipelines template installs a pinned Trivy release verified against its published checksums, instead of piping an install script from Trivy's `main` branch into `sh`.
 - Node.js 26 everywhere: demo image, CI test job, and the Jenkins and Azure Pipelines templates.
 - README example pins the reusable workflow to `v1.0.0`.
 - The demo image applies Alpine security updates at build time; the scan gate had caught a new busybox HIGH finding.

@@ -16,6 +16,7 @@ variables:
   acrName: 'youracr.azurecr.io'
   imageName: 'cicd-pipelines-demo'
   tag: '$(Build.SourceVersion)'
+  trivyVersion: '0.77.0'   # pinned release; the download is checked against its published checksums
 
 stages:
   - stage: CI
@@ -34,9 +35,17 @@ stages:
             displayName: Build image
 
           - script: |
-              curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
-              trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 $(acrName)/$(imageName):$(tag)
-            displayName: Scan image with Trivy
+              set -euo pipefail
+              release="https://github.com/aquasecurity/trivy/releases/download/v$(trivyVersion)"
+              tarball="trivy_$(trivyVersion)_Linux-64bit.tar.gz"
+              checksums="trivy_$(trivyVersion)_checksums.txt"
+              cd "$(Agent.TempDirectory)"
+              curl -sSfLO "$release/$tarball"
+              curl -sSfLO "$release/$checksums"
+              grep " $tarball\$" "$checksums" | sha256sum --check --strict
+              tar -xzf "$tarball" trivy
+              ./trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 $(acrName)/$(imageName):$(tag)
+            displayName: Scan image with Trivy $(trivyVersion)
 
           - task: Docker@2
             condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
