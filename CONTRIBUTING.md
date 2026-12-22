@@ -11,7 +11,7 @@ requests are welcome, from a typo to a design change.
 
 ## Run the checks locally
 
-You need Node.js 22, Docker and Trivy. CI runs the same checks on every push and pull request, so running
+You need Node.js 26, Docker and Trivy. CI runs the same checks on every push and pull request, so running
 them first saves a round trip:
 
 ```bash
